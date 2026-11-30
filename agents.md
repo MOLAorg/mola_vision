@@ -112,23 +112,16 @@ existing VO/SLAM modules still use the pinhole-only `solvePnP()` and
 `slidingWindowBA()`; switching them to `CameraModel` is pending.
 
 ## Build & test (ROS-agnostic; build_type cmake)
-This package needs `mola_common` + the MRPT-3.x `mola_kernel`/`mola_viz` +
-MRPT 3.x on the prefix path. ROS jazzy bundles MRPT 2.x, and the MRPT-3.x colcon
-install is isolated (its setup re-chains ROS ahead of itself), so MRPT 2.x wins
-`find_package` unless you hoist the 3.x prefixes to the front:
+This package needs `mola_common`, `mola_kernel`/`mola_viz` and MRPT 3 (released
+in rosdistro as `mrpt3`; MRPT 2.x is not supported). Build it in the colcon
+workspace that holds them:
 ```bash
-source /opt/ros/jazzy/setup.bash
-source ~/ros2_ws/install/setup.bash      # mola_common + MRPT-3.x mola_kernel/mola_viz
-source ~/code/mrpt/install/setup.bash    # MRPT 3.x (source last)
-export CMAKE_PREFIX_PATH="$(ls -d ~/code/mrpt/install/*/ | tr '\n' ':')${CMAKE_PREFIX_PATH}"
-cd ~/ros2_ws/src/mola_vision
+source /opt/ros/<distro>/setup.bash
+cd ~/ros2_ws && source install/setup.bash
 colcon build  --packages-select mola_libvision --event-handlers console_direct+
 colcon test   --packages-select mola_libvision
 colcon test-result --all
 ```
-Do NOT source any other workspace carrying an old MRPT-2.x `mola_kernel` (its
-`VizInterface` uses `mrpt::opengl` instead of `mrpt::viz`). The repo root carries
-a `COLCON_IGNORE` marker; build a single package with `--base-paths .`.
 
 ## Coding standard (MANDATORY before every commit)
 1. **clang-format**: run `clang-format-14 -i` on every changed `.h`/`.cpp`
