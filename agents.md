@@ -83,8 +83,9 @@ Packages:
   camera frame. `currentPose()` is the physical left
   camera; `currentRobotPose()` is the vehicle body, and needs the camera-on-robot
   extrinsic (from the observations' `cameraPose`, or `camera_pose_on_robot`).
-  `mola-visual-slam-cli` runs it offline on a ROS1 bag or KITTI and writes a TUM
-  trajectory; `--input-rosbag1` may be repeated, so a separate IMU bag joins the
+  `mola-visual-slam-cli` runs it offline on a ROS1 bag or KITTI (replayed with
+  `mola::OfflineReplay`, mola_kernel) and writes a TUM trajectory;
+  `--input-rosbag1` may be repeated, so a separate IMU bag joins the
   images as one time-sorted stream, and `--imu-topic` / `--imu-sensor-pose` turn
   gyro aiding on. When a `mola::NavStateFilter` module is present in the same MOLA
   system, each localized frame's VEHICLE pose is also fused into it as its own

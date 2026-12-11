@@ -17,7 +17,7 @@
   <url type="website">https://github.com/MOLAorg/mola_vision</url>
 
   <depend>mola_common</depend>
-  <depend>mola_kernel</depend>
+  <depend version_gte="3.9.0">mola_kernel</depend> <!-- utils/OfflineReplay.h -->
   <depend>mola_libvision</depend>
   <depend>mrpt_obs</depend>
   <depend>mrpt_img</depend>

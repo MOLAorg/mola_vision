@@ -21,6 +21,7 @@
 
 #include <mola_kernel/interfaces/OfflineDatasetSource.h>
 #include <mola_kernel/pretty_print_exception.h>
+#include <mola_kernel/utils/OfflineReplay.h>
 #include <mola_visual_slam/VisualSlam.h>
 #include <mola_yaml/yaml_helpers.h>
 #include <mrpt/core/Clock.h>
@@ -41,6 +42,7 @@
 #endif
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <csignal>
 #include <iostream>
 #include <string>
@@ -412,27 +414,23 @@ int main_visual_slam(Cli& cli)
     std::cout << "\n";
   }
 
-  for (size_t i = firstDatasetEntry; i < lastDatasetEntry; i++)
-  {
-    const auto sf = dataset->datasetGetObservations(i);
-    ASSERT_(sf);
+  // Feed everything each entry carries, in order: besides the images, the
+  // module also consumes an IMU stream when one is configured. Entries are read
+  // and loaded ahead of the module.
+  mola::OfflineReplay replay;
+  replay.add_source(dataset, firstDatasetEntry, std::max(firstDatasetEntry, lastDatasetEntry));
+  replay.add_consumer(vslam.get());
 
-    // Feed everything the entry carries, in order: besides the images, the
-    // module also consumes an IMU stream when one is configured.
-    for (const auto& o : *sf)
-    {
-      if (o)
-      {
-        vslam->onNewObservation(o);
-      }
-    }
+  replay.after_step = [&](const mola::ReplayStep& step)
+  {
+    const size_t i = step.entry_index;
 
     // Only an image entry advances the trajectory; an IMU-only entry must not
     // duplicate the previous pose at a new timestamp.
-    mrpt::obs::CObservation::Ptr obs = sf->getObservationByClass<mrpt::obs::CObservationImage>();
+    const auto obs = step.frame->getObservationByClass<mrpt::obs::CObservationImage>();
     if (!obs)
     {
-      continue;
+      return true;
     }
 
     if (vslam->isInitialized())
@@ -487,7 +485,10 @@ int main_visual_slam(Cli& cli)
                        vslam->numKeyframes());
       std::cout.flush();
     }
-  }
+    return true;
+  };
+
+  replay.run();
 
   vslam->profiler().dumpAllStats();
 
