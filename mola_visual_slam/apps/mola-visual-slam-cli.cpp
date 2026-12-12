@@ -21,7 +21,6 @@
 
 #include <mola_kernel/interfaces/OfflineDatasetSource.h>
 #include <mola_kernel/pretty_print_exception.h>
-#include <mola_kernel/utils/OfflineReplay.h>
 #include <mola_visual_slam/VisualSlam.h>
 #include <mola_yaml/yaml_helpers.h>
 #include <mrpt/core/Clock.h>
@@ -39,6 +38,11 @@
 
 #if defined(HAVE_MOLA_INPUT_ROSBAG1)
 #include <mola_input_rosbag1/Rosbag1Dataset.h>
+#endif
+
+#if __has_include(<mola_kernel/utils/OfflineReplay.h>)
+#include <mola_kernel/utils/OfflineReplay.h>
+#define MOLA_VSLAM_CLI_HAS_OFFLINE_REPLAY 1
 #endif
 
 #include <CLI/CLI.hpp>
@@ -414,23 +418,15 @@ int main_visual_slam(Cli& cli)
     std::cout << "\n";
   }
 
-  // Feed everything each entry carries, in order: besides the images, the
-  // module also consumes an IMU stream when one is configured. Entries are read
-  // and loaded ahead of the module.
-  mola::OfflineReplay replay;
-  replay.add_source(dataset, firstDatasetEntry, std::max(firstDatasetEntry, lastDatasetEntry));
-  replay.add_consumer(vslam.get());
-
-  replay.after_step = [&](const mola::ReplayStep& step)
+  // After each dataset entry `i`, once the module is done with it:
+  const auto afterEntry = [&](size_t i, const mrpt::obs::CSensoryFrame& sf)
   {
-    const size_t i = step.entry_index;
-
     // Only an image entry advances the trajectory; an IMU-only entry must not
     // duplicate the previous pose at a new timestamp.
-    const auto obs = step.frame->getObservationByClass<mrpt::obs::CObservationImage>();
+    const auto obs = sf.getObservationByClass<mrpt::obs::CObservationImage>();
     if (!obs)
     {
-      return true;
+      return;
     }
 
     if (vslam->isInitialized())
@@ -485,10 +481,36 @@ int main_visual_slam(Cli& cli)
                        vslam->numKeyframes());
       std::cout.flush();
     }
-    return true;
   };
 
+  // Feed everything each entry carries, in order: besides the images, the
+  // module also consumes an IMU stream when one is configured.
+#if defined(MOLA_VSLAM_CLI_HAS_OFFLINE_REPLAY)
+  // Entries are read and loaded ahead of the module.
+  mola::OfflineReplay replay;
+  replay.add_source(dataset, firstDatasetEntry, std::max(firstDatasetEntry, lastDatasetEntry));
+  replay.add_consumer(vslam.get());
+  replay.after_step = [&](const mola::ReplayStep& step)
+  {
+    afterEntry(step.entry_index, *step.frame);
+    return true;
+  };
   replay.run();
+#else
+  for (size_t i = firstDatasetEntry; i < lastDatasetEntry; i++)
+  {
+    const auto sf = dataset->datasetGetObservations(i);
+    ASSERT_(sf);
+    for (const auto& o : *sf)
+    {
+      if (o)
+      {
+        vslam->onNewObservation(o);
+      }
+    }
+    afterEntry(i, *sf);
+  }
+#endif
 
   vslam->profiler().dumpAllStats();
 
