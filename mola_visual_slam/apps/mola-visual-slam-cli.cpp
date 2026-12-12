@@ -40,7 +40,13 @@
 #include <mola_input_rosbag1/Rosbag1Dataset.h>
 #endif
 
+#if __has_include(<mola_kernel/utils/OfflineReplay.h>)
+#include <mola_kernel/utils/OfflineReplay.h>
+#define MOLA_VSLAM_CLI_HAS_OFFLINE_REPLAY 1
+#endif
+
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <csignal>
 #include <iostream>
 #include <string>
@@ -412,27 +418,15 @@ int main_visual_slam(Cli& cli)
     std::cout << "\n";
   }
 
-  for (size_t i = firstDatasetEntry; i < lastDatasetEntry; i++)
+  // After each dataset entry `i`, once the module is done with it:
+  const auto afterEntry = [&](size_t i, const mrpt::obs::CSensoryFrame& sf)
   {
-    const auto sf = dataset->datasetGetObservations(i);
-    ASSERT_(sf);
-
-    // Feed everything the entry carries, in order: besides the images, the
-    // module also consumes an IMU stream when one is configured.
-    for (const auto& o : *sf)
-    {
-      if (o)
-      {
-        vslam->onNewObservation(o);
-      }
-    }
-
     // Only an image entry advances the trajectory; an IMU-only entry must not
     // duplicate the previous pose at a new timestamp.
-    mrpt::obs::CObservation::Ptr obs = sf->getObservationByClass<mrpt::obs::CObservationImage>();
+    const auto obs = sf.getObservationByClass<mrpt::obs::CObservationImage>();
     if (!obs)
     {
-      continue;
+      return;
     }
 
     if (vslam->isInitialized())
@@ -487,7 +481,36 @@ int main_visual_slam(Cli& cli)
                        vslam->numKeyframes());
       std::cout.flush();
     }
+  };
+
+  // Feed everything each entry carries, in order: besides the images, the
+  // module also consumes an IMU stream when one is configured.
+#if defined(MOLA_VSLAM_CLI_HAS_OFFLINE_REPLAY)
+  // Entries are read and loaded ahead of the module.
+  mola::OfflineReplay replay;
+  replay.add_source(dataset, firstDatasetEntry, std::max(firstDatasetEntry, lastDatasetEntry));
+  replay.add_consumer(vslam.get());
+  replay.after_step = [&](const mola::ReplayStep& step)
+  {
+    afterEntry(step.entry_index, *step.frame);
+    return true;
+  };
+  replay.run();
+#else
+  for (size_t i = firstDatasetEntry; i < lastDatasetEntry; i++)
+  {
+    const auto sf = dataset->datasetGetObservations(i);
+    ASSERT_(sf);
+    for (const auto& o : *sf)
+    {
+      if (o)
+      {
+        vslam->onNewObservation(o);
+      }
+    }
+    afterEntry(i, *sf);
   }
+#endif
 
   vslam->profiler().dumpAllStats();
 

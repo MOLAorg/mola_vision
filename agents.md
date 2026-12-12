@@ -83,8 +83,9 @@ Packages:
   camera frame. `currentPose()` is the physical left
   camera; `currentRobotPose()` is the vehicle body, and needs the camera-on-robot
   extrinsic (from the observations' `cameraPose`, or `camera_pose_on_robot`).
-  `mola-visual-slam-cli` runs it offline on a ROS1 bag or KITTI and writes a TUM
-  trajectory; `--input-rosbag1` may be repeated, so a separate IMU bag joins the
+  `mola-visual-slam-cli` runs it offline on a ROS1 bag or KITTI (replayed with
+  `mola::OfflineReplay` when mola_kernel has it) and writes a TUM trajectory;
+  `--input-rosbag1` may be repeated, so a separate IMU bag joins the
   images as one time-sorted stream, and `--imu-topic` / `--imu-sensor-pose` turn
   gyro aiding on. When a `mola::NavStateFilter` module is present in the same MOLA
   system, each localized frame's VEHICLE pose is also fused into it as its own
@@ -157,5 +158,9 @@ colcon test-result --all
 
 ## Compatibility gates
 
-None. (`GTSAM_VERSION_NUMERIC` supports two GTSAM versions on purpose, and `HAVE_MOLA_INPUT_*`
-marks optional inputs.)
+(`GTSAM_VERSION_NUMERIC` supports two GTSAM versions on purpose, and `HAVE_MOLA_INPUT_*` marks
+optional inputs: neither is a gate.)
+
+| Gate | Used in | Provided by | First version | Added | In all active distros |
+|---|---|---|---|---|---|
+| `__has_include(<mola_kernel/utils/OfflineReplay.h>)` (`MOLA_VSLAM_CLI_HAS_OFFLINE_REPLAY`) | `mola-visual-slam-cli.cpp` | mola_kernel | 3.9.0 | 2026-12-12 | no: jazzy (3.4.0) |
