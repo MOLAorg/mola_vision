@@ -20,6 +20,7 @@
   <depend>mola_libvision</depend>
   <depend>mrpt_obs</depend>
   <depend>mrpt_img</depend>
+  <build_depend>tbb</build_depend>
 
   <!-- Runtime modules used by the demo launch files -->
   <exec_depend>mola_viz</exec_depend>
