@@ -20,6 +20,8 @@
   <depend>mrpt_img</depend>
   <depend>mrpt_poses</depend>
   <depend>gtsam</depend>
+  <depend>eigen</depend>
+  <depend>tbb</depend>
 
   <test_depend>libgtest-dev</test_depend>
 

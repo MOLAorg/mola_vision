@@ -24,6 +24,7 @@
   <depend>mrpt_maps</depend>
   <depend>mrpt_viz</depend>
   <depend>cli11</depend>
+  <build_depend>tbb</build_depend>
 
   <!-- Runtime modules used by the demo launch files -->
   <exec_depend>mola_viz</exec_depend>
